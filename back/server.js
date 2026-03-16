@@ -58,19 +58,21 @@ const server = http.createServer(async (req, res) => {
 
     } else if (pathname === '/products' && method === 'GET') {
       const { category, page = 1, limit = 10 } = query;
-      const offset = (page - 1) * limit;
+      const parsedPage = Math.max(1, parseInt(page, 10) || 1);
+      const parsedLimit = Math.max(1, parseInt(limit, 10) || 10);
+      const offset = (parsedPage - 1) * parsedLimit;
       let result;
 
       if (category) {
         result = await inventory.getProductsByCategory(category);
         logger.log(`Retrieved products by category: ${category}`);
       } else {
-        const [rows] = await db.query(
-          'SELECT * FROM products LIMIT ? OFFSET ?',
-          [parseInt(limit), parseInt(offset)]
+        const { rows } = await db.query(
+          'SELECT * FROM products ORDER BY id LIMIT $1 OFFSET $2',
+          [parsedLimit, offset]
         );
         result = rows;
-        logger.log(`Retrieved product list: page=${page}, limit=${limit}`);
+        logger.log(`Retrieved product list: page=${parsedPage}, limit=${parsedLimit}`);
       }
 
       res.writeHead(200, { 'Content-Type': 'application/json' });
